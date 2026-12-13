@@ -1,6 +1,9 @@
 # Homebrew Tap for zsh-config
 
-Homebrew formulae for [vish288/zsh-config](https://github.com/vish288/zsh-config).
+Homebrew formulae for [@vish288/zsh-config](https://www.npmjs.com/package/@vish288/zsh-config).
+The formula installs the package tarball published on npm. A scheduled workflow
+opens a pull request whenever npm has a newer release, so `brew upgrade` follows
+the latest version once that pull request is merged.
 
 ## Installation
 
@@ -50,15 +53,13 @@ brew untap vish288/zsh-config
 
 ## Manual Installation
 
-If you prefer not to use Homebrew:
+If you prefer not to use Homebrew, install the npm package and run its installer:
 
 ```bash
-git clone https://github.com/vish288/zsh-config.git ~/.config/zsh
-cd ~/.config/zsh && ./install.zsh
+npm install --global @vish288/zsh-config
+cd "$(npm root --global)/@vish288/zsh-config" && ./install.zsh
 ```
 
 ## Links
 
-- [Main Repository](https://github.com/vish288/zsh-config)
-- [Releases](https://github.com/vish288/zsh-config/releases)
-- [Issues](https://github.com/vish288/zsh-config/issues)
+- [npm package](https://www.npmjs.com/package/@vish288/zsh-config)

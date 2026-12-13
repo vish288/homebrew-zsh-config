@@ -1,0 +1,82 @@
+name: Update formula
+
+# Keeps Formula/zsh-config.rb on the latest @vish288/zsh-config release on npm.
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and
+# approve pull requests" enabled for this repository.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-formula
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Bump the formula and open a pull request
+        run: |
+          set -euo pipefail
+
+          # Read-only clone of the default branch; the token is not stored in it.
+          git clone --depth 1 "https://github.com/${REPO}" tap
+          cd tap
+          base="$(git symbolic-ref --short HEAD)"
+          base_sha="$(git rev-parse HEAD)"
+
+          GITHUB_OUTPUT="$RUNNER_TEMP/update.out" ./scripts/update-formula.sh
+          if ! grep -qx 'changed=true' "$RUNNER_TEMP/update.out" 2>/dev/null; then
+            echo "Formula unchanged; nothing to open."
+            exit 0
+          fi
+          version="$(sed -n 's/^version=//p' "$RUNNER_TEMP/update.out")"
+          title="chore: bump zsh-config to ${version}"
+          branch="chore/bump-zsh-config-${version}"
+
+          # One pull request per version.
+          open="$(gh pr list --repo "$REPO" --head "$branch" --state open --json number --jq 'length')"
+          if [ "$open" != "0" ]; then
+            echo "A pull request for ${version} is already open; nothing to do."
+            exit 0
+          fi
+
+          # Create the branch at the base commit, or reset a leftover one
+          # (its earlier pull request was closed without merging).
+          if gh api "repos/${REPO}/git/ref/heads/${branch}" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/${REPO}/git/refs/heads/${branch}" \
+              -f sha="$base_sha" -F force=true --silent
+          else
+            gh api -X POST "repos/${REPO}/git/refs" \
+              -f ref="refs/heads/${branch}" -f sha="$base_sha" --silent
+          fi
+
+          # Commit through the GraphQL API so GitHub signs the commit.
+          jq -n \
+            --arg repo "$REPO" \
+            --arg branch "$branch" \
+            --arg oid "$base_sha" \
+            --arg headline "$title" \
+            --arg content "$(base64 < Formula/zsh-config.rb | tr -d '\n')" \
+            '{query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }", variables: {input: {
+               branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+               message: {headline: $headline},
+               expectedHeadOid: $oid,
+               fileChanges: {additions: [{path: "Formula/zsh-config.rb", contents: $content}]}
+             }}}' \
+            | gh api graphql --input - --jq '.data.createCommitOnBranch.commit.oid'
+
+          gh pr create --repo "$REPO" --base "$base" --head "$branch" \
+            --title "$title" \
+            --body "Points the formula at the ${version} tarball published on npm: https://www.npmjs.com/package/@vish288/zsh-config/v/${version}. Opened by the update-formula workflow."
