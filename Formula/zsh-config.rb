@@ -1,8 +1,8 @@
 class ZshConfig < Formula
   desc "Professional ZSH configuration with modular structure and lazy-loading secrets"
   homepage "https://www.npmjs.com/package/@vish288/zsh-config"
-  url "https://registry.npmjs.org/@vish288/zsh-config/-/zsh-config-1.8.8.tgz"
-  sha256 "48bc2ea6f214704297c1123ed11777c7190e8c3bcf12b980f2bc835a38486f6e"
+  url "https://registry.npmjs.org/@vish288/zsh-config/-/zsh-config-1.8.9.tgz"
+  sha256 "f1955392a648843eb9e9dcd4bc5c210822c0037b814a2f5f0a4264cb8f63c51d"
   license "MIT"
 
   depends_on "zsh"
